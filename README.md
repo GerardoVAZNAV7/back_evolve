@@ -34,8 +34,9 @@ heap). No requiere base de datos para funcionar: solo las rutas de usuario la us
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | |
 | `CORS_ORIGIN` | `*` | Lista separada por comas si se restringe |
 | `MEDIA_BASE_URL` | vacío | Solo si los medios se mueven a un CDN |
-| `RESEND_API_KEY` | vacío | Sin key, el enlace de recuperación se escribe en el log |
-| `MAIL_FROM` | `Evolve <onboarding@resend.dev>` | En producción, remitente de un dominio verificado en Resend |
+| `BREVO_API_KEY` | vacío | Clave de API de Brevo para enviar correos (verificación y contraseña). Tiene prioridad sobre Resend |
+| `RESEND_API_KEY` | vacío | Alternativa a Brevo. Sin ninguna de las dos, los correos se escriben en el log |
+| `MAIL_FROM` | `Evolve <onboarding@resend.dev>` | Remitente. Con Brevo: un remitente verificado en Brevo (puede ser un Gmail) |
 | `PUBLIC_URL` | `http://localhost:PORT` | URL pública del backend; base de los enlaces de los correos |
 | `EMAIL_VERIFICATION_URL` | `PUBLIC_URL/auth/verify-email` | Base del enlace de confirmación (página web o deep link) |
 | `PASSWORD_RESET_URL` | `PUBLIC_URL/auth/reset-password` | Base del enlace de recuperación (página web o deep link) |
@@ -130,9 +131,10 @@ npm run test:db   # integración; requiere TEST_DATABASE_URL
 3. En Render: **New → Blueprint**, elegir el repo con `render.yaml`.
 4. Cargar `DATABASE_URL` cuando Render la pida. `JWT_SECRET` se genera solo.
 5. El arranque ejecuta `npm run db:migrate` y luego `npm start`.
-6. Para recuperación de contraseña: crear cuenta en [Resend](https://resend.com),
-   verificar un dominio y cargar `RESEND_API_KEY` y `MAIL_FROM` en Render. Sin
-   `RESEND_API_KEY` el enlace solo aparece en los logs del servicio.
+6. Para los correos (confirmación de cuenta y recuperación de contraseña): crear cuenta
+   gratis en [Brevo](https://www.brevo.com), verificar el remitente en *Senders*, crear
+   una clave en *SMTP & API > API Keys* y cargar `BREVO_API_KEY` y `MAIL_FROM` en Render.
+   Sin clave los enlaces solo aparecen en los logs del servicio.
 
 Notas del plan free:
 
