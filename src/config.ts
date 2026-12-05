@@ -35,9 +35,16 @@ if (isProduction && jwtSecret.length < 32) {
   throw new Error('JWT_SECRET debe tener al menos 32 caracteres en producción');
 }
 
+// Render define RENDER_EXTERNAL_URL solo; así los enlaces de los correos nunca apuntan a localhost en producción.
 const publicUrl = (
-  process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3000}`
+  process.env.PUBLIC_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  `http://localhost:${process.env.PORT ?? 3000}`
 ).replace(/\/+$/, '');
+
+if (isProduction && publicUrl.includes('localhost')) {
+  console.warn('[config] PUBLIC_URL apunta a localhost: los enlaces de los correos no funcionarán.');
+}
 
 export const config = {
   isProduction,
