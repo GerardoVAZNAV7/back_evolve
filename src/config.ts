@@ -55,6 +55,7 @@ export const config = {
   passwordResetUrl: process.env.PASSWORD_RESET_URL ?? `${publicUrl}/auth/reset-password`,
   emailVerificationUrl:
     process.env.EMAIL_VERIFICATION_URL ?? `${publicUrl}/auth/verify-email`,
+  brevoApiKey: process.env.BREVO_API_KEY ?? '',
   resendApiKey: process.env.RESEND_API_KEY ?? '',
   mailFrom: process.env.MAIL_FROM ?? 'Evolve <onboarding@resend.dev>',
   rootDir,
