@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { authRequired, currentUserId } from '../auth.js';
 import { query } from '../db.js';
 import { HttpError } from '../errors.js';
-import { profileUpdateSchema } from '../schemas.js';
+import { privacyConsentSchema, profileUpdateSchema } from '../schemas.js';
 import { publicUser, type UserRow } from '../users.js';
 
 const router = Router();
 
 const userColumns = `
-  id, email, name, weight_kg, height_cm, goal, level, timezone, created_at
+  id, email, name, weight_kg, height_cm, goal, level, timezone, created_at,
+  privacy_policy_version, privacy_accepted_at
 `;
 
 router.get('/', authRequired, async (req, res) => {
@@ -51,6 +52,27 @@ router.patch('/', authRequired, async (req, res) => {
     ]
   );
 
+  const user = result.rows[0];
+  if (!user) {
+    throw new HttpError(404, 'USER_NOT_FOUND', 'Usuario no encontrado');
+  }
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ data: publicUser(user) });
+});
+
+router.post('/privacy-consent', authRequired, async (req, res) => {
+  const userId = currentUserId(req);
+  const body = privacyConsentSchema.parse(req.body);
+
+  const result = await query<UserRow>(
+    `UPDATE users SET
+       privacy_policy_version = $2,
+       privacy_accepted_at = now(),
+       updated_at = now()
+     WHERE id = $1
+     RETURNING ${userColumns}`,
+    [userId, body.version]
+  );
   const user = result.rows[0];
   if (!user) {
     throw new HttpError(404, 'USER_NOT_FOUND', 'Usuario no encontrado');
