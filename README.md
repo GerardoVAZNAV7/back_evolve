@@ -36,7 +36,9 @@ heap). No requiere base de datos para funcionar: solo las rutas de usuario la us
 | `MEDIA_BASE_URL` | vacío | Solo si los medios se mueven a un CDN |
 | `RESEND_API_KEY` | vacío | Sin key, el enlace de recuperación se escribe en el log |
 | `MAIL_FROM` | `Evolve <onboarding@resend.dev>` | En producción, remitente de un dominio verificado en Resend |
-| `PASSWORD_RESET_URL` | `evolve://reset-password` | Base del enlace de recuperación (deep link o web) |
+| `PUBLIC_URL` | `http://localhost:PORT` | URL pública del backend; base de los enlaces de los correos |
+| `EMAIL_VERIFICATION_URL` | `PUBLIC_URL/auth/verify-email` | Base del enlace de confirmación (página web o deep link) |
+| `PASSWORD_RESET_URL` | `PUBLIC_URL/auth/reset-password` | Base del enlace de recuperación (página web o deep link) |
 
 ## API
 
@@ -50,7 +52,11 @@ Las rutas protegidas esperan `Authorization: Bearer <accessToken>`.
 | GET | `/api/v1/meta` | Totales y valores de filtro del catálogo |
 | GET | `/api/v1/exercises` | Listado con `search`, `bodyPart`, `equipment`, `target`, `muscleGroup`, `lang`, `limit`, `offset` |
 | GET | `/api/v1/exercises/:id` | Detalle con instrucciones y pasos (`?lang=es`) |
-| POST | `/api/v1/auth/register` | Crear usuario y emitir tokens |
+| POST | `/api/v1/auth/register` | Inicia el registro y envía correo de confirmación (202, sin tokens); exige `privacyPolicyVersion` |
+| POST | `/api/v1/auth/verify-email` | Confirma el token del correo, crea la cuenta y emite tokens |
+| POST | `/api/v1/auth/resend-verification` | Reenvía el correo de confirmación (202 siempre) |
+| GET | `/auth/verify-email?token=` | Página web del enlace del correo: crea la cuenta |
+| GET/POST | `/auth/reset-password` | Página web con formulario de nueva contraseña |
 | POST | `/api/v1/auth/login` | Iniciar sesión |
 | POST | `/api/v1/auth/refresh` | Rotar refresh token |
 | POST | `/api/v1/auth/logout` | Revocar refresh token |
@@ -59,6 +65,7 @@ Las rutas protegidas esperan `Authorization: Bearer <accessToken>`.
 | GET | `/api/v1/auth/sessions` | Sesiones activas |
 | DELETE | `/api/v1/auth/sessions/:id` | Cerrar una sesión |
 | GET / PATCH / DELETE | `/api/v1/profile` | Perfil y preferencias; `DELETE` borra la cuenta y todos sus datos (204) |
+| POST | `/api/v1/profile/privacy-consent` | Aceptar la política de privacidad `{ version }`; el usuario expone `privacyPolicyVersion` y `privacyAcceptedAt` |
 | GET / POST | `/api/v1/plans` | Listar / crear planes |
 | GET / PUT / DELETE | `/api/v1/plans/:id` | Detalle / reemplazar / borrar |
 | POST | `/api/v1/plans/:id/activate` | Activar plan |
@@ -75,7 +82,7 @@ El contrato completo está en [`openapi.yaml`](openapi.yaml).
 
 ### Autenticación
 
-1. `register` / `login` devuelven `accessToken` (JWT, 15 min) y `refreshToken`.
+1. `login` / `verify-email` devuelven `accessToken` (JWT, 15 min) y `refreshToken`.
 2. El refresh token se guarda **hasheado** en `refresh_tokens`; cada `refresh`
    revoca el anterior y emite uno nuevo.
 3. Si se presenta un refresh token ya revocado, se asume robo y se revocan

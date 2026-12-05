@@ -11,6 +11,7 @@ import { exercisesRouter, metaHandler } from './routes/exercises.js';
 import { plansRouter } from './routes/plans.js';
 import { profileRouter } from './routes/profile.js';
 import { progressRouter } from './routes/progress.js';
+import { webRouter } from './routes/web.js';
 import { workoutsRouter } from './routes/workouts.js';
 
 export const app = express();
@@ -52,6 +53,8 @@ app.get('/', (_req, res) => {
     media: '/media/images/',
   });
 });
+
+app.use('/auth', webRouter);
 
 app.use('/api', apiLimiter);
 

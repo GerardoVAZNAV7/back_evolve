@@ -28,6 +28,19 @@ export async function sendEmail({ to, subject, text }: Email): Promise<void> {
   }
 }
 
+export function sendVerificationEmail(to: string, verifyUrl: string): Promise<void> {
+  return sendEmail({
+    to,
+    subject: 'Confirma tu correo en Evolve',
+    text: [
+      'Abre este enlace para confirmar tu correo y crear tu cuenta (vence en 24 horas):',
+      verifyUrl,
+      '',
+      'Si no te registraste en Evolve, ignora este mensaje.',
+    ].join('\n'),
+  });
+}
+
 export function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
   return sendEmail({
     to,
