@@ -37,7 +37,7 @@ heap). No requiere base de datos para funcionar: solo las rutas de usuario la us
 | `BREVO_API_KEY` | vacío | Clave de API de Brevo para enviar correos (verificación y contraseña). Tiene prioridad sobre Resend |
 | `RESEND_API_KEY` | vacío | Alternativa a Brevo. Sin ninguna de las dos, los correos se escriben en el log |
 | `MAIL_FROM` | `Evolve <onboarding@resend.dev>` | Remitente. Con Brevo: un remitente verificado en Brevo (puede ser un Gmail) |
-| `PUBLIC_URL` | `http://localhost:PORT` | URL pública del backend; base de los enlaces de los correos |
+| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` o `http://localhost:PORT` | URL pública del backend; base de los enlaces de los correos. En Render, si falta, se usa la URL que Render define sola |
 | `EMAIL_VERIFICATION_URL` | `PUBLIC_URL/auth/verify-email` | Base del enlace de confirmación (página web o deep link) |
 | `PASSWORD_RESET_URL` | `PUBLIC_URL/auth/reset-password` | Base del enlace de recuperación (página web o deep link) |
 
