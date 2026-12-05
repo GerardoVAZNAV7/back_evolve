@@ -13,7 +13,7 @@
     "start": "node dist/server.js",
     "db:migrate": "node --env-file-if-exists=.env dist/migrate.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/catalog.test.ts test/auth.test.ts",
+    "test": "node --import tsx --test test/catalog.test.ts test/auth.test.ts test/mailer.test.ts",
     "test:db": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 test/db.test.ts test/api.test.ts"
   },
   "dependencies": {
