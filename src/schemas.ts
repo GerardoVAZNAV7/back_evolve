@@ -21,6 +21,7 @@ export const registerSchema = z.object({
   password: z.string().min(8).max(128),
   name: z.string().trim().min(1).max(100),
   timezone: timezoneSchema.optional(),
+  privacyPolicyVersion: z.string().trim().min(1).max(32),
 });
 
 export const loginSchema = z.object({
@@ -33,6 +34,14 @@ export const refreshSchema = z.object({
 });
 
 export const logoutSchema = refreshSchema;
+
+export const verifyEmailSchema = z.object({
+  token: z.string().min(20).max(200),
+});
+
+export const resendVerificationSchema = z.object({
+  email: emailSchema,
+});
 
 export const forgotPasswordSchema = z.object({
   email: emailSchema,
@@ -55,6 +64,10 @@ export const profileUpdateSchema = z
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Enviá al menos un campo para actualizar',
   });
+
+export const privacyConsentSchema = z.object({
+  version: z.string().trim().min(1).max(32),
+});
 
 export const exerciseListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),

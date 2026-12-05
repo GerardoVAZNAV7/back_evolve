@@ -35,6 +35,10 @@ if (isProduction && jwtSecret.length < 32) {
   throw new Error('JWT_SECRET debe tener al menos 32 caracteres en producción');
 }
 
+const publicUrl = (
+  process.env.PUBLIC_URL ?? `http://localhost:${process.env.PORT ?? 3000}`
+).replace(/\/+$/, '');
+
 export const config = {
   isProduction,
   port: numberEnv('PORT', 3000, 1, 65535),
@@ -47,7 +51,10 @@ export const config = {
   refreshTokenTtlDays: numberEnv('REFRESH_TOKEN_TTL_DAYS', 30, 1, 365),
   corsOrigin: process.env.CORS_ORIGIN ?? '*',
   mediaBaseUrl: (process.env.MEDIA_BASE_URL ?? '').replace(/\/+$/, ''),
-  passwordResetUrl: process.env.PASSWORD_RESET_URL ?? 'evolve://reset-password',
+  publicUrl,
+  passwordResetUrl: process.env.PASSWORD_RESET_URL ?? `${publicUrl}/auth/reset-password`,
+  emailVerificationUrl:
+    process.env.EMAIL_VERIFICATION_URL ?? `${publicUrl}/auth/verify-email`,
   resendApiKey: process.env.RESEND_API_KEY ?? '',
   mailFrom: process.env.MAIL_FROM ?? 'Evolve <onboarding@resend.dev>',
   rootDir,
