@@ -67,27 +67,85 @@ paths:
   /api/v1/auth/register:
     post:
       tags: [Auth]
-      summary: Registrar usuario
+      summary: Iniciar registro (envía correo de confirmación)
+      description: >
+        No crea la cuenta: guarda un registro pendiente y envía un correo con un
+        enlace (vence en 24 h). La cuenta se crea al confirmar el correo.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [email, password, name]
+              required: [email, password, name, privacyPolicyVersion]
               properties:
                 email: { type: string, format: email }
                 password: { type: string, minLength: 8, maxLength: 128 }
                 name: { type: string, minLength: 1, maxLength: 100 }
                 timezone: { type: string, examples: [America/Argentina/Buenos_Aires] }
+                privacyPolicyVersion:
+                  type: string
+                  minLength: 1
+                  maxLength: 32
+                  description: Versión de la política de privacidad aceptada (fecha de su última actualización).
+                  examples: ['2026-11-25']
+      responses:
+        '202':
+          description: Correo de confirmación enviado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      verificationRequired: { type: boolean }
+                      email: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Confirmar correo y crear la cuenta
+      description: Para apps que reciben el token por deep link. Devuelve sesión.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
       responses:
         '201':
-          description: Usuario creado
+          description: Cuenta creada
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResponse' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/v1/auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Reenviar el correo de confirmación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202': { description: Enviado si había un registro pendiente (siempre 202) }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
   /api/v1/auth/login:
@@ -298,6 +356,36 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '204': { description: Cuenta eliminada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/profile/privacy-consent:
+    post:
+      tags: [Perfil]
+      summary: Aceptar la política de privacidad
+      description: >
+        Registra que el usuario aceptó la versión indicada. Idempotente: aceptar
+        de nuevo la misma versión solo actualiza la fecha.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: string, minLength: 1, maxLength: 32, examples: ['2026-11-25'] }
+      responses:
+        '200':
+          description: Aceptación registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -754,6 +842,10 @@ components:
         level: { type: [string, 'null'] }
         timezone: { type: string }
         createdAt: { type: string, format: date-time }
+        privacyPolicyVersion:
+          type: [string, 'null']
+          description: Última versión aceptada de la política de privacidad; null si nunca la aceptó.
+        privacyAcceptedAt: { type: [string, 'null'], format: date-time }
 
     Pagination:
       type: object

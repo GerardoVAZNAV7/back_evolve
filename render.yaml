@@ -25,5 +25,7 @@ services:
         value: 900
       - key: REFRESH_TOKEN_TTL_DAYS
         value: 30
+      - key: PUBLIC_URL
+        value: https://back-evolve-yn3t.onrender.com
       - key: CORS_ORIGIN
         value: "*"

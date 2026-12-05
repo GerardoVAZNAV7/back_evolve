@@ -12,6 +12,8 @@ export interface UserRow {
   level: string | null;
   timezone: string;
   created_at: Date;
+  privacy_policy_version: string | null;
+  privacy_accepted_at: Date | null;
 }
 
 export function publicUser(row: UserRow) {
@@ -25,6 +27,8 @@ export function publicUser(row: UserRow) {
     level: row.level,
     timezone: row.timezone,
     createdAt: row.created_at,
+    privacyPolicyVersion: row.privacy_policy_version,
+    privacyAcceptedAt: row.privacy_accepted_at,
   };
 }
 

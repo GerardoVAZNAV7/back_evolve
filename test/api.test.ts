@@ -9,7 +9,10 @@ if (!databaseUrl) {
 } else {
   process.env.DATABASE_URL = databaseUrl;
   process.env.NODE_ENV = 'test';
+  process.env.AUTH_RATE_LIMIT = '1000';
   process.env.JWT_SECRET = 'test-secret-with-at-least-32-characters';
+
+  const POLICY = '2026-11-25';
 
   const { app } = await import('../src/app.js');
   const { runMigrations } = await import('../src/migrate.js');
@@ -46,15 +49,107 @@ if (!databaseUrl) {
     return { status: res.status, body: text ? JSON.parse(text) : null };
   }
 
+  // Registro + confirmación de correo (el token de debug solo existe fuera de producción).
+  async function registerVerified(email: string, password: string, name: string) {
+    const pending = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: { email, password, name, timezone: 'UTC', privacyPolicyVersion: POLICY },
+    });
+    assert.equal(pending.status, 202);
+    const verified = await api('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { token: pending.body.debugVerificationToken },
+    });
+    assert.equal(verified.status, 201);
+    return verified;
+  }
+
+  test('registro exige confirmar el correo antes de crear la cuenta', async () => {
+    const email = `verify-${Date.now()}@evolve.test`;
+    const password = 'contraseña-de-prueba';
+
+    const pending = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: { email, password, name: 'Verif', privacyPolicyVersion: POLICY },
+    });
+    assert.equal(pending.status, 202);
+    assert.equal(pending.body.accessToken, undefined);
+    assert.ok(pending.body.debugVerificationToken);
+
+    const users = await query('SELECT 1 FROM users WHERE email = $1', [email]);
+    assert.equal(users.rows.length, 0);
+    const early = await api('/api/v1/auth/login', { method: 'POST', body: { email, password } });
+    assert.equal(early.status, 401);
+
+    const resent = await api('/api/v1/auth/resend-verification', {
+      method: 'POST',
+      body: { email },
+    });
+    assert.equal(resent.status, 202);
+    const newToken: string = resent.body.debugVerificationToken;
+    assert.ok(newToken && newToken !== pending.body.debugVerificationToken);
+
+    const oldToken = await api('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { token: pending.body.debugVerificationToken },
+    });
+    assert.equal(oldToken.status, 400);
+    assert.equal(oldToken.body.error.code, 'INVALID_VERIFICATION_TOKEN');
+
+    const verified = await api('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: { token: newToken },
+    });
+    assert.equal(verified.status, 201);
+    assert.ok(verified.body.accessToken && verified.body.refreshToken);
+    assert.equal(verified.body.user.email, email);
+
+    const reuse = await api('/api/v1/auth/verify-email', { method: 'POST', body: { token: newToken } });
+    assert.equal(reuse.status, 400);
+
+    const login = await api('/api/v1/auth/login', { method: 'POST', body: { email, password } });
+    assert.equal(login.status, 200);
+
+    const taken = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: { email, password, name: 'Verif', privacyPolicyVersion: POLICY },
+    });
+    assert.equal(taken.status, 409);
+
+    // Páginas web de los enlaces del correo.
+    const pending2 = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: { email: `web-${email}`, password, name: 'Web', privacyPolicyVersion: POLICY },
+    });
+    const page = await fetch(
+      `${base}/auth/verify-email?token=${encodeURIComponent(pending2.body.debugVerificationToken)}`
+    );
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Correo confirmado/);
+    const badPage = await fetch(`${base}/auth/verify-email?token=${'x'.repeat(30)}`);
+    assert.equal(badPage.status, 400);
+
+    const forgot = await api('/api/v1/auth/forgot-password', { method: 'POST', body: { email } });
+    const form = await fetch(`${base}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token: forgot.body.debugResetToken, password: 'otra-contraseña-123' }),
+    });
+    assert.equal(form.status, 200);
+    const relogin = await api('/api/v1/auth/login', {
+      method: 'POST',
+      body: { email, password: 'otra-contraseña-123' },
+    });
+    assert.equal(relogin.status, 200);
+
+    await query('DELETE FROM users WHERE email = ANY($1)', [[email, `web-${email}`]]);
+  });
+
   test('flujo completo: registro, plan, entrenamiento y progreso', async () => {
     const email = `api-${Date.now()}@evolve.test`;
     const password = 'contraseña-de-prueba';
 
-    const register = await api('/api/v1/auth/register', {
-      method: 'POST',
-      body: { email, password, name: 'Test', timezone: 'UTC' },
-    });
-    assert.equal(register.status, 201);
+    const register = await registerVerified(email, password, 'Test');
     const accessToken: string = register.body.accessToken;
     const refreshToken: string = register.body.refreshToken;
     assert.ok(accessToken && refreshToken);
@@ -62,7 +157,7 @@ if (!databaseUrl) {
 
     const duplicate = await api('/api/v1/auth/register', {
       method: 'POST',
-      body: { email, password, name: 'Test' },
+      body: { email, password, name: 'Test', privacyPolicyVersion: POLICY },
     });
     assert.equal(duplicate.status, 409);
     assert.equal(duplicate.body.error.code, 'EMAIL_TAKEN');
@@ -310,13 +405,60 @@ if (!databaseUrl) {
 
     await query('DELETE FROM users WHERE email = $1', [email]);
   });
+  test('aceptación de la política de privacidad', async () => {
+    const email = `privacy-${Date.now()}@evolve.test`;
+    const password = 'contraseña-de-prueba';
+
+    const missing = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: { email, password, name: 'Priv' },
+    });
+    assert.equal(missing.status, 400);
+    assert.equal(missing.body.error.code, 'VALIDATION_ERROR');
+    const blank = await api('/api/v1/auth/register', {
+      method: 'POST',
+      body: { email, password, name: 'Priv', privacyPolicyVersion: '  ' },
+    });
+    assert.equal(blank.status, 400);
+
+    const register = await registerVerified(email, password, 'Priv');
+    const accessToken: string = register.body.accessToken;
+    assert.equal(register.body.user.privacyPolicyVersion, POLICY);
+    assert.ok(register.body.user.privacyAcceptedAt);
+
+    const login = await api('/api/v1/auth/login', { method: 'POST', body: { email, password } });
+    assert.equal(login.body.user.privacyPolicyVersion, POLICY);
+
+    const consent = await api('/api/v1/profile/privacy-consent', {
+      method: 'POST',
+      token: accessToken,
+      body: { version: '2026-12-01' },
+    });
+    assert.equal(consent.status, 200);
+    assert.equal(consent.body.data.privacyPolicyVersion, '2026-12-01');
+
+    const profile = await api('/api/v1/profile', { token: accessToken });
+    assert.equal(profile.body.data.privacyPolicyVersion, '2026-12-01');
+    assert.ok(profile.body.data.privacyAcceptedAt);
+
+    const noToken = await api('/api/v1/profile/privacy-consent', {
+      method: 'POST',
+      body: { version: POLICY },
+    });
+    assert.equal(noToken.status, 401);
+    const empty = await api('/api/v1/profile/privacy-consent', {
+      method: 'POST',
+      token: accessToken,
+      body: {},
+    });
+    assert.equal(empty.status, 400);
+
+    await query('DELETE FROM users WHERE email = $1', [email]);
+  });
+
   test('DELETE /profile borra la cuenta y sus datos', async () => {
     const email = `del-${Date.now()}@evolve.test`;
-    const register = await api('/api/v1/auth/register', {
-      method: 'POST',
-      body: { email, password: 'contraseña-de-prueba', name: 'Del', timezone: 'UTC' },
-    });
-    assert.equal(register.status, 201);
+    const register = await registerVerified(email, 'contraseña-de-prueba', 'Del');
     const { accessToken, refreshToken } = register.body;
     const userId: string = register.body.user.id;
 
